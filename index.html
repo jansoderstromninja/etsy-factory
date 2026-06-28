@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Etsy Asset Factory</title>
+    <style>
+        body { font-family: -apple-system, sans-serif; padding: 20px; background: #f5f5f7; color: #1d1d1f; }
+        .card { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); max-width: 400px; }
+        button { background: #f26522; color: white; border: none; padding: 12px 24px; border-radius: 8px; font-weight: bold; cursor: pointer; width: 100%; }
+        button:hover { background: #d44d13; }
+    </style>
+</head>
+<body>
+
+    <div class="card">
+        <h2>Etsy Asset Factory</h2>
+        <p id="status">Status: Inte ansluten till Etsy</p>
+        <button onclick="startEtsyAuth()">Anslut Butik (OAuth v3)</button>
+    </div>
+
+    <script>
+        const CLIENT_ID = 'DITT_ETSY_CLIENT_ID'; 
+        const REDIRECT_URI = window.location.origin + window.location.pathname;
+
+        function generateCodeVerifier() {
+            const array = new Uint32Array(56);
+            window.crypto.getRandomValues(array);
+            return Array.from(array, dec => ('0' + dec.toString(16)).substr(-2)).join('');
+        }
+
+        async function generateCodeChallenge(verifier) {
+            const encoder = new TextEncoder();
+            const data = encoder.encode(verifier);
+            const digest = await window.crypto.subtle.digest('SHA-256', data);
+            return btoa(String.fromCharCode(...new Uint8Array(digest)))
+                .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+        }
+
+        async function startEtsyAuth() {
+            const verifier = generateCodeVerifier();
+            localStorage.setItem('etsy_code_verifier', verifier);
+
+            const challenge = await generateCodeChallenge(verifier);
+            const scope = 'listings_w%20listings_r';
+            
+            const authUrl = `https://www.etsy.com/oauth/connect` +
+                            `?response_type=code` +
+                            `&client_id=${CLIENT_ID}` +
+                            `&redirect_uri=${encodeURIComponent(REDIRECT_URI)}` +
+                            `&scope=${scope}` +
+                            `&code_challenge=${challenge}` +
+                            `&code_challenge_method=S256`;
+
+            window.location.href = authUrl;
+        }
+
+        // Kolla om vi har fått en OAuth-kod tillbaka i URL:en
+        const urlParams = new URLSearchParams(window.location.search);
+        const code = urlParams.get('code');
+        if (code) {
+            document.getElementById('status').innerText = "Status: Autentiserad! Kod mottagen.";
+            console.log("OAuth Kod från Etsy:", code);
+        }
+    </script>
+</body>
+</html>
